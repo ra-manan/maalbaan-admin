@@ -147,6 +147,8 @@ const ACTIONS: Record<string, string> = {
   munshi_all_off: 'Switched Munshi off for everyone',
   munshi_shop_on: 'Switched Munshi on for a shop',
   munshi_shop_off: 'Switched Munshi off for a shop',
+  support_view_requested: 'Asked to open a shop as owner',
+  support_view_opened: 'Opened a shop as owner (look only)',
 };
 export const actionText = (action: string) => ACTIONS[action] ?? action;
 
