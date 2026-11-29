@@ -7,6 +7,22 @@ export const API_URLS: Record<Environment, string> = {
   staging: 'https://api-staging.maalbaan.com',
 };
 
+/** The web app of each server: where a shop opens when an owner looks at it (support view). */
+export const APP_URLS: Record<Environment, string> = {
+  live: 'https://app.maalbaan.com',
+  staging: 'https://staging.app.maalbaan.com',
+};
+
+/** The web app's address. In development it is the app's own dev server unless one is named. */
+export function appUrlFor(environment: Environment, viteAppUrl: string | undefined, production: boolean): string {
+  return (viteAppUrl ?? (production ? APP_URLS[environment] : 'http://localhost:1420')).replace(/[/]+$/, '');
+}
+
+/** The address that opens a shop in the web app with a one-time code. The code sits after the #, so it is never sent to a server by the browser. */
+export function supportLink(appUrl: string, code: string): string {
+  return `${appUrl}/#/support/${encodeURIComponent(code)}`;
+}
+
 const KEY = 'maalbaan-admin:environment';
 
 /** Staging only when it was chosen on this browser; anything else (or no storage) is live. */

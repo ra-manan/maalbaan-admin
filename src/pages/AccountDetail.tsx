@@ -2,16 +2,18 @@ import { useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, type AccountDetail as Detail, type AccountInput, type DocStats } from '../api';
 import { useAuth } from '../auth';
+import { appUrlFor, environment, supportLink } from '../environment';
 import { addMonths, ago, count, dateText, dayTime, feeStatus, feeText, licenseBadge, PAYMENT_KINDS, PAYMENT_METHODS, phoneText, pkr, planName, whatsappDigits } from '../format';
 import { Page } from '../Shell';
 import { Alert, Badge, Dialog, Empty, Field, Icon, Kpi, LoadState, messageOf, useCopy, useLoad, useSave } from '../ui';
 
-type Dlg = null | 'edit' | 'payment' | 'code' | 'suspend';
+type Dlg = null | 'edit' | 'payment' | 'code' | 'suspend' | 'support';
 
 export function AccountDetail() {
   const { id = '' } = useParams();
   const state = useLoad(() => api.account(id), [id]);
   const [dlg, setDlg] = useState<Dlg>(null);
+  const { admin } = useAuth();
   const [flash, setFlash] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const d = state.data;
@@ -47,6 +49,7 @@ export function AccountDetail() {
         <>
           <Link to="/accounts" className="link-btn"><Icon name="back" className="icon icon-sm" />All accounts</Link>
           <span className="spacer" />
+          {admin.role === 'owner' && <button type="button" className="mb-btn mb-btn--secondary" onClick={() => setDlg('support')}>Open as owner</button>}
           <button type="button" className="mb-btn mb-btn--secondary" onClick={() => setDlg('edit')}>Edit details</button>
           <button type="button" className="mb-btn mb-btn--secondary" onClick={() => setDlg('code')} disabled={suspended} title={suspended ? 'Reactivate the account first' : undefined}><Icon name="key" />Activation code</button>
           <button type="button" className="mb-btn mb-btn--primary" onClick={() => setDlg('payment')}><Icon name="card" />Record payment</button>
@@ -172,6 +175,7 @@ export function AccountDetail() {
       {dlg === 'edit' && <EditDialog d={d} onClose={() => setDlg(null)} onSaved={(n) => saved(n, 'Details saved')} />}
       {dlg === 'payment' && <PaymentDialog d={d} onClose={() => setDlg(null)} onSaved={(n) => saved(n, 'Payment recorded')} />}
       {dlg === 'code' && <CodeDialog d={d} onClose={() => { setDlg(null); state.reload(); }} />}
+      {dlg === 'support' && <SupportViewDialog d={d} onClose={() => setDlg(null)} />}
       {dlg === 'suspend' && <SuspendDialog d={d} onClose={() => setDlg(null)} onSaved={(n) => saved(n, 'Account suspended')} />}
     </Page>
   );
@@ -432,6 +436,43 @@ function CodeDialog({ d, onClose }: { d: Detail; onClose: () => void }) {
           <div className="dialog-foot">
             <button type="button" className="mb-btn mb-btn--secondary" onClick={onClose}>Cancel</button>
             <button type="submit" className="mb-btn mb-btn--primary" disabled={save.busy}>{save.busy ? 'Making…' : 'Generate code'}</button>
+          </div>
+        </form>
+      )}
+    </Dialog>
+  );
+}
+
+/** Opens the shop's synced records in the web app, to look only. Asks why first; the reason is kept in the audit log. */
+function SupportViewDialog({ d, onClose }: { d: Detail; onClose: () => void }) {
+  const save = useSave();
+  const [reason, setReason] = useState('');
+  const [link, setLink] = useState<string | null>(null);
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    void save.run(async () => {
+      const { code } = await api.supportView(d.dealer.id, reason);
+      setLink(supportLink(appUrlFor(environment, import.meta.env.VITE_APP_URL as string | undefined, import.meta.env.PROD), code));
+    });
+  }
+  return (
+    <Dialog title={`Open ${d.dealer.name} as owner`} onClose={onClose}>
+      {link ? (
+        <div className="col">
+          <p className="sub">The shop is ready to open in a new tab. The link works once, for two minutes; the view then stays open for one hour.</p>
+          <div className="dialog-foot">
+            <button type="button" className="mb-btn mb-btn--secondary" onClick={onClose}>Close</button>
+            <a className="mb-btn mb-btn--primary" href={link} target="_blank" rel="noopener noreferrer" onClick={onClose}>Open the shop</a>
+          </div>
+        </div>
+      ) : (
+        <form className="col" onSubmit={submit}>
+          <p className="sub">You will see this shop's screens as its owner does, from what its computers and phones have synced. Look only: nothing you do there reaches the shop. Its sign-in names, PINs and passwords stay locked and are not shown.</p>
+          <Field label="Why are you opening this shop? (kept in the audit log)">{(id) => <input id={id} className="mb-input" value={reason} onChange={(e) => setReason(e.target.value)} minLength={5} maxLength={300} required placeholder="For example: owner says stock of Lux is wrong" />}</Field>
+          {save.error && <Alert tone="danger">{save.error}</Alert>}
+          <div className="dialog-foot">
+            <button type="button" className="mb-btn mb-btn--secondary" onClick={onClose}>Cancel</button>
+            <button type="submit" className="mb-btn mb-btn--primary" disabled={save.busy}>{save.busy ? 'Getting ready…' : 'Continue'}</button>
           </div>
         </form>
       )}

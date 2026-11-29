@@ -407,6 +407,8 @@ export const api = {
     ),
   account: (id: string) => get<AccountDetail>(`/dealers/${id}`),
   accountStats: (id: string) => get<AccountStats>(`/dealers/${id}/stats`),
+  /** A one-time code that opens the shop in the web app to look at it. Panel owners only; the reason goes in the audit log. */
+  supportView: (id: string, reason: string) => post<{ code: string; codeExpiresAt: number }>(`/dealers/${id}/support-view`, { reason }),
   createAccount: (input: AccountInput) => post<AccountDetail>('/dealers', input),
   updateAccount: (id: string, input: AccountInput) => patch<AccountDetail>(`/dealers/${id}`, input),
   issueCode: (id: string, days: number) => post<{ code: string; expiresAt: number }>(`/dealers/${id}/activation-codes`, { days }),
